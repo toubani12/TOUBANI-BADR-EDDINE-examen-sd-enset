@@ -7,6 +7,4 @@ node_modules/
 dist/
 .env
 *.log
-.claude/settings.local.json
-.claude/
-CLAUDE.md
+}
