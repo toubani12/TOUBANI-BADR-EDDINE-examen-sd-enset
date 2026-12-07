@@ -1,0 +1,4 @@
+bank:
+  rib-validation:
+    # simulated external REST service used by the aggregate
+    enabled: true

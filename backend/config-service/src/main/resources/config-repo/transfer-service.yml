@@ -1,0 +1,3 @@
+bank:
+  transfer:
+    minimum-amount: 100
