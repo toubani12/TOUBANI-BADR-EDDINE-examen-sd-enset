@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.axonframework.commandhandling.gateway.CommandGateway;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import toubani.badr.common.transfer.TransferCommands.CancelTransferCommand;
 import toubani.badr.common.transfer.TransferCommands.CreateTransferCommand;
@@ -33,6 +34,7 @@ public class TransferCommandController {
     public record RejectRequest(String reason) {}
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public CompletableFuture<Map<String, String>> create(@Valid @RequestBody TransferRequest r) {
         String id = "T-" + UUID.randomUUID().toString().substring(0, 8);
         return commandGateway.<String>send(new CreateTransferCommand(id, r.beneficiaryId(), r.ribSource(), r.montant(),
@@ -41,17 +43,20 @@ public class TransferCommandController {
     }
 
     @PutMapping("/{id}/execute")
+    @PreAuthorize("hasRole('ADMIN')")
     public CompletableFuture<Map<String, String>> execute(@PathVariable String id) {
         return commandGateway.send(new ExecuteTransferCommand(id)).thenApply(x -> Map.of("id", id, "status", "EXECUTED"));
     }
 
     @PutMapping("/{id}/reject")
+    @PreAuthorize("hasRole('ADMIN')")
     public CompletableFuture<Map<String, String>> reject(@PathVariable String id, @RequestBody(required = false) RejectRequest r) {
         return commandGateway.send(new RejectTransferCommand(id, r == null ? null : r.reason()))
                 .thenApply(x -> Map.of("id", id, "status", "REJECTED"));
     }
 
     @PutMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public CompletableFuture<Map<String, String>> cancel(@PathVariable String id) {
         return commandGateway.send(new CancelTransferCommand(id)).thenApply(x -> Map.of("id", id, "status", "CANCELED"));
     }
