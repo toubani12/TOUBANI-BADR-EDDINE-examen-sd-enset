@@ -1,0 +1,180 @@
+# Deploiement complet du systeme distribue : infrastructure + micro-services + front.
+# Prerequis : mvn -DskipTests package (jars dans */target) et npm run build dans front-end.
+#   docker compose up -d --build
+# La cle OpenAI (optionnelle) est lue dans .env (voir .env.example).
+name: bank-cqrs
+
+x-spring: &spring
+  restart: on-failure
+  networks: [bank-net]
+
+x-spring-env: &spring-env
+  CONFIG_SERVER_URL: http://config-service:9999
+  EUREKA_URL: http://discovery-service:8761/eureka
+  AXON_SERVER: axonserver:8124
+  JWK_SET_URI: http://keycloak:8080/realms/bank-realm/protocol/openid-connect/certs
+  DB_USER: bank
+  DB_PASSWORD: bank
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 30
+  start_period: 30s
+
+services:
+  # ------------------------------------------------------------- infrastructure
+  postgres:
+    image: postgres:16-alpine
+    container_name: bank-postgres
+    environment:
+      POSTGRES_USER: bank
+      POSTGRES_PASSWORD: bank
+      POSTGRES_DB: bank
+    ports: ["5433:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bank"]
+      <<: *health
+    networks: [bank-net]
+
+  axonserver:
+    image: axoniq/axonserver:latest
+    container_name: bank-axonserver
+    hostname: axonserver
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: "true"
+      AXONIQ_AXONSERVER_DEVMODE_ENABLED: "true"
+    ports: ["8024:8024", "8124:8124"]
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8024/actuator/health || wget -qO- http://localhost:8024/actuator/health || exit 1"]
+      <<: *health
+    networks: [bank-net]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    container_name: bank-keycloak
+    command: start-dev --import-realm --health-enabled=true
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports: ["8180:8080"]
+    volumes:
+      - ./keycloak/bank-realm-realm.json:/opt/keycloak/data/import/bank-realm-realm.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      <<: *health
+    networks: [bank-net]
+
+  # ------------------------------------------------------- services techniques
+  discovery-service:
+    <<: *spring
+    build: ./discovery-service
+    image: ${REGISTRY:-bank}/discovery-service:1.0
+    container_name: bank-discovery
+    ports: ["8761:8761"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8761/actuator/health | grep -q UP"]
+      <<: *health
+
+  config-service:
+    <<: *spring
+    build: ./config-service
+    image: ${REGISTRY:-bank}/config-service:1.0
+    container_name: bank-config
+    ports: ["9999:9999"]
+    environment:
+      EUREKA_URL: http://discovery-service:8761/eureka
+      CONFIG_REPO_LOCATION: file:/config-repo/
+    volumes: [./config-repo:/config-repo:ro]
+    depends_on:
+      discovery-service: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9999/actuator/health | grep -q UP"]
+      <<: *health
+
+  gateway-service:
+    <<: *spring
+    build: ./gateway-service
+    image: ${REGISTRY:-bank}/gateway-service:1.0
+    container_name: bank-gateway
+    ports: ["8080:8080"]
+    environment:
+      <<: *spring-env
+    depends_on:
+      config-service: {condition: service_healthy}
+
+  # ---------------------------------------------------------- services metier
+  beneficiary-service:
+    <<: *spring
+    build: ./beneficiary-service
+    image: ${REGISTRY:-bank}/beneficiary-service:1.0
+    container_name: bank-beneficiary
+    ports: ["8081:8081"]
+    environment:
+      <<: *spring-env
+      DB_URL: jdbc:postgresql://postgres:5432/beneficiary_db
+    depends_on: &business-deps
+      config-service: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      axonserver: {condition: service_healthy}
+      keycloak: {condition: service_started}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8081/actuator/health | grep -q UP"]
+      <<: *health
+
+  transfer-service:
+    <<: *spring
+    build: ./transfer-service
+    image: ${REGISTRY:-bank}/transfer-service:1.0
+    container_name: bank-transfer
+    ports: ["8082:8082"]
+    environment:
+      <<: *spring-env
+      DB_URL: jdbc:postgresql://postgres:5432/transfer_db
+    depends_on: *business-deps
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8082/actuator/health | grep -q UP"]
+      <<: *health
+
+  chatbot-service:
+    <<: *spring
+    build: ./chatbot-service
+    image: ${REGISTRY:-bank}/chatbot-service:1.0
+    container_name: bank-chatbot
+    ports: ["8083:8083"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *spring-env
+      BENEFICIARY_MCP_URL: http://beneficiary-service:8081
+      TRANSFER_MCP_URL: http://transfer-service:8082
+      # Ollama tourne sur la machine hote
+      OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      beneficiary-service: {condition: service_healthy}
+      transfer-service: {condition: service_healthy}
+
+  # ------------------------------------------------------------------- front
+  front-end:
+    build: ./front-end
+    image: ${REGISTRY:-bank}/front-end:1.0
+    container_name: bank-front
+    ports: ["4200:80"]
+    depends_on: [gateway-service]
+    networks: [bank-net]
+
+volumes:
+  postgres-data:
+  axon-data:
+  axon-events:
+
+networks:
+  bank-net:
