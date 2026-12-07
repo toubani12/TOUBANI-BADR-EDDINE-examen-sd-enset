@@ -2,8 +2,6 @@
 .DS_Store
 .idea/
 .vscode/
-.claude/
-CLAUDE.md
 .env
 logs/
 *.log
@@ -12,4 +10,4 @@ front-end/.angular/
 front-end/dist/
 front-end/node_modules/
 ~$*
-.tp-work/
+
