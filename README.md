@@ -6,6 +6,25 @@ ENSET Mohammedia — Master SDIA — Pr. Mohamed YOUSSFI — Badr Eddine TOUBANI
 
 ![Architecture](docs/architecture.png)
 
+## Démo vidéo
+
+[![Démo : cliquer pour la vidéo complète](docs/demo/demo-preview.gif)](docs/demo/demo.mp4)
+
+Aperçu accéléré ×2,5. **[▶ Vidéo complète en MP4 (1 min 15)](docs/demo/demo.mp4)**, enregistrée dans Chrome sur la stack locale (PostgreSQL, Axon Server, Keycloak) :
+
+| Temps | Scène |
+|---|---|
+| 0:00 | Connexion OIDC + PKCE sur Keycloak (`admin1`) |
+| 0:03 | Tableau de bord alimenté par les projections (partie Query) |
+| 0:06 | Bénéficiaires : RIB à clé fausse refusé, puis `CreateBeneficiaryCommand` accepté |
+| 0:18 | Historique du bénéficiaire relu dans l'Event Store |
+| 0:21 | Virements : 50 DH refusé (montant ≤ 100 DH), 2 500 DH créé `PENDING` puis exécuté (`PENDING → EXECUTED`) |
+| 0:33 | Événements du virement : `TransferCreatedEvent`, `TransferExecutedEvent` |
+| 0:36 | Assistant IA : réponse construite à partir des outils MCP de transfer-service |
+| 0:54 | Axon Server : beneficiary-service et transfer-service connectés |
+| 1:00 | Eureka : services enregistrés |
+| 1:06 | Connexion `user1` (rôle USER) : plus de boutons Exécuter / Rejeter |
+
 ## Stack
 
 | Couche | Technologies |
