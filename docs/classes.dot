@@ -1,0 +1,82 @@
+digraph classes {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=12, nodesep=0.5, ranksep=0.6, pad=0.3, newrank=true];
+  node  [shape=plain, fontname="Helvetica", fontsize=10];
+  edge  [fontname="Helvetica", fontsize=9, color="#4a5a75"];
+
+  subgraph cluster_common {
+    label="common-api (contrat partagé)"; style="rounded"; color="#8a99b3"; fontcolor="#1f2a44";
+    PersonType [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#c98a12">
+      <tr><td bgcolor="#fff5e0"><i>«enumeration»</i><br/><b>PersonType</b></td></tr>
+      <tr><td align="left" balign="left">PHYSIQUE<br/>MORALE</td></tr></table>>];
+    TransferType [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#c98a12">
+      <tr><td bgcolor="#fff5e0"><i>«enumeration»</i><br/><b>TransferType</b></td></tr>
+      <tr><td align="left" balign="left">NORMAL<br/>INSTANTANE</td></tr></table>>];
+    TransferStatus [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#c98a12">
+      <tr><td bgcolor="#fff5e0"><i>«enumeration»</i><br/><b>TransferStatus</b></td></tr>
+      <tr><td align="left" balign="left">PENDING<br/>EXECUTED<br/>REJECTED<br/>CANCELED</td></tr>
+      <tr><td align="left" balign="left">+ allowedTransitions() : Set<br/>+ canMoveTo(target) : boolean</td></tr></table>>];
+    BenCmds [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#2f6fed">
+      <tr><td bgcolor="#eef3ff"><b>BeneficiaryCommands / Events</b></td></tr>
+      <tr><td align="left" balign="left">CreateBeneficiaryCommand · UpdateBeneficiaryCommand<br/>DeleteBeneficiaryCommand<br/>BeneficiaryCreatedEvent · BeneficiaryUpdatedEvent<br/>BeneficiaryDeletedEvent</td></tr></table>>];
+    TrfCmds [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#2f6fed">
+      <tr><td bgcolor="#eef3ff"><b>TransferCommands / Events</b></td></tr>
+      <tr><td align="left" balign="left">CreateTransferCommand · ExecuteTransferCommand<br/>RejectTransferCommand · CancelTransferCommand<br/>TransferCreatedEvent · TransferExecutedEvent<br/>TransferRejectedEvent · TransferCanceledEvent</td></tr></table>>];
+  }
+
+  subgraph cluster_ben {
+    label="beneficiary-service"; style="rounded"; color="#2f6fed"; fontcolor="#2f6fed";
+    BeneficiaryAggregate [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#1f2a44">
+      <tr><td bgcolor="#1f2a44"><font color="white"><i>«aggregate»</i> <b>BeneficiaryAggregate</b></font></td></tr>
+      <tr><td align="left" balign="left">- id : String<br/>- nom : String<br/>- prenom : String<br/>- rib : String<br/>- type : PersonType</td></tr>
+      <tr><td align="left" balign="left">+ BeneficiaryAggregate(CreateBeneficiaryCommand)<br/>+ handle(UpdateBeneficiaryCommand)<br/>+ handle(DeleteBeneficiaryCommand)<br/>- isRibValid(rib) : boolean</td></tr></table>>];
+    Beneficiary [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#1f2a44">
+      <tr><td bgcolor="#1f2a44"><font color="white"><i>«entity»</i> <b>Beneficiary</b></font></td></tr>
+      <tr><td align="left" balign="left">- id : String<br/>- nom : String<br/>- prenom : String<br/>- rib : String<br/>- type : PersonType<br/>- createdAt : Instant<br/>- updatedAt : Instant</td></tr></table>>];
+    BenProj [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#1f2a44">
+      <tr><td bgcolor="#e8f6ef"><b>BeneficiaryProjection</b></td></tr>
+      <tr><td align="left" balign="left">@EventHandler on(…Event)<br/>@QueryHandler handle(GetAllBeneficiariesQuery)<br/>@QueryHandler handle(GetBeneficiaryByIdQuery)</td></tr></table>>];
+    BenTools [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#6a3fd1">
+      <tr><td bgcolor="#f1ebff"><i>«MCP tools»</i> <b>BeneficiaryTools</b></td></tr>
+      <tr><td align="left" balign="left">@Tool listBeneficiaries(keyword)<br/>@Tool getBeneficiary(id)</td></tr></table>>];
+  }
+
+  subgraph cluster_trf {
+    label="transfer-service"; style="rounded"; color="#2f6fed"; fontcolor="#2f6fed";
+    TransferAggregate [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#1f2a44">
+      <tr><td bgcolor="#1f2a44"><font color="white"><i>«aggregate»</i> <b>TransferAggregate</b></font></td></tr>
+      <tr><td align="left" balign="left">- id : String<br/>- ribSource : String<br/>- montant : BigDecimal<br/>- type : TransferType<br/>- status : TransferStatus</td></tr>
+      <tr><td align="left" balign="left">+ TransferAggregate(CreateTransferCommand)<br/>+ handle(Execute / Reject / CancelTransferCommand)<br/>- checkTransition(target)<br/>- hasSufficientBalance(rib, montant) : boolean</td></tr></table>>];
+    Transfer [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#1f2a44">
+      <tr><td bgcolor="#1f2a44"><font color="white"><i>«entity»</i> <b>Transfer</b></font></td></tr>
+      <tr><td align="left" balign="left">- id : String<br/>- beneficiaryId : String<br/>- ribSource : String<br/>- montant : BigDecimal<br/>- description : String<br/>- date : Instant<br/>- type : TransferType<br/>- status : TransferStatus<br/>- rejectionReason : String</td></tr></table>>];
+    TrfProj [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#1f2a44">
+      <tr><td bgcolor="#e8f6ef"><b>TransferProjection</b></td></tr>
+      <tr><td align="left" balign="left">@EventHandler on(…Event, @Timestamp)<br/>@QueryHandler handle(GetAllTransfersQuery)<br/>@QueryHandler handle(GetTransferByIdQuery)<br/>@QueryHandler handle(GetTransfersByBeneficiaryQuery)</td></tr></table>>];
+    TrfTools [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#6a3fd1">
+      <tr><td bgcolor="#f1ebff"><i>«MCP tools»</i> <b>TransferTools</b></td></tr>
+      <tr><td align="left" balign="left">@Tool listTransfers(status)<br/>@Tool getTransfer(id)<br/>@Tool listTransfersByBeneficiary(id)</td></tr></table>>];
+  }
+
+  subgraph cluster_bot {
+    label="chatbot-service"; style="rounded"; color="#6a3fd1"; fontcolor="#6a3fd1";
+    BankAssistant [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#6a3fd1">
+      <tr><td bgcolor="#f1ebff"><b>BankAssistant</b></td></tr>
+      <tr><td align="left" balign="left">- chatClient : ChatClient<br/>- toolProviders : List&lt;ToolCallbackProvider&gt;</td></tr>
+      <tr><td align="left" balign="left">+ ask(conversationId, question) : String<br/>+ tools() : List&lt;String&gt;</td></tr></table>>];
+  }
+
+  Beneficiary -> Transfer [label=" 1      0..*\n beneficiaryId", arrowhead=none, color="#1f2a44", penwidth=1.4];
+  BeneficiaryAggregate -> PersonType [style=dashed, arrowhead=vee];
+  Beneficiary -> PersonType [style=dashed, arrowhead=vee];
+  TransferAggregate -> TransferStatus [style=dashed, arrowhead=vee];
+  TransferAggregate -> TransferType [style=dashed, arrowhead=vee];
+  Transfer -> TransferStatus [style=dashed, arrowhead=vee];
+  BeneficiaryAggregate -> BenCmds [style=dashed, arrowhead=vee, label=" commandes / événements"];
+  TransferAggregate -> TrfCmds [style=dashed, arrowhead=vee];
+  BenProj -> Beneficiary [arrowhead=vee, label=" met à jour"];
+  TrfProj -> Transfer [arrowhead=vee, label=" met à jour"];
+  BenTools -> BenProj [style=dashed, arrowhead=vee, label=" QueryGateway"];
+  TrfTools -> TrfProj [style=dashed, arrowhead=vee, label=" QueryGateway"];
+  BankAssistant -> BenTools [style=dashed, arrowhead=vee, color="#6a3fd1", label=" MCP"];
+  BankAssistant -> TrfTools [style=dashed, arrowhead=vee, color="#6a3fd1", label=" MCP"];
+}

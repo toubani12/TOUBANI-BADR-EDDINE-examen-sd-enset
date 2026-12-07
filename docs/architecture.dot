@@ -1,0 +1,52 @@
+digraph arch {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=12, nodesep=0.45, ranksep=0.75, bgcolor="white", pad=0.3, splines=true, compound=true, newrank=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#1f2a44", fillcolor="#eef3ff", penwidth=1.2, margin="0.18,0.08"];
+  edge  [fontname="Helvetica", fontsize=9, color="#4a5a75"];
+
+  subgraph cluster_client {
+    label="Client (Web / mobile)"; style="rounded,dashed"; color="#8a99b3";
+    user  [label="Navigateur / mobile", shape=ellipse, fillcolor="#ffffff"];
+    front [label="front-end Angular 22 (nginx :4200)\nkeycloak-js · PKCE", fillcolor="#e8f6ef", color="#1a9d6b"];
+  }
+  kc [label="Keycloak :8180\nrealm bank-realm\nOAuth2 / OIDC / JWT", shape=cylinder, fillcolor="#fff5e0", color="#c98a12"];
+
+  subgraph cluster_tech {
+    label="Services techniques Spring Cloud"; style="rounded,dashed"; color="#8a99b3"; fontcolor="#1f2a44";
+    gw  [label="gateway-service :8080\nSpring Cloud Gateway (réactive)\nroutes lb:// · CORS · relais JWT", fillcolor="#dfe8ff"];
+    eur [label="discovery-service :8761\nEureka Server"];
+    cfg [label="config-service :9999\nSpring Cloud Config\n(config-repo natif)"];
+  }
+
+  subgraph cluster_business {
+    label="Micro-services fonctionnels — partie Command et partie Query séparées (CQRS)"; style="rounded"; color="#2f6fed"; fontcolor="#2f6fed";
+    ben [label="{beneficiary-service :8081|{Command\nBeneficiaryAggregate\nvalidation RIB|Query\nprojection JPA|MCP server\nlistBeneficiaries\ngetBeneficiary}}", shape=record, fillcolor="#ffffff"];
+    trf [label="{transfer-service :8082|{Command\nTransferAggregate\nmontant · solde · états|Query\nprojection JPA|MCP server\nlistTransfers · getTransfer\nlistTransfersByBeneficiary}}", shape=record, fillcolor="#ffffff"];
+    bot [label="chatbot-service :8083\nSpring AI ChatClient + mémoire\nclient MCP (SSE)", fillcolor="#f1ebff", color="#6a3fd1"];
+  }
+
+  llm   [label="LLM\nOllama llama3.2 (local)\nou OpenAI gpt-4o-mini", shape=component, fillcolor="#f1ebff", color="#6a3fd1"];
+  axon  [label="Axon Server :8024 UI · :8124 gRPC\nEvent Store + Command / Query / Event Bus", shape=cylinder, fillcolor="#1f2a44", fontcolor="white"];
+  db    [label="H2 (dev) / PostgreSQL (docker)\nbeneficiary_db · transfer_db\nmodèles de lecture + token_entry", shape=cylinder, fillcolor="#e5f6ff", color="#0b7db3"];
+
+  {rank=same; front; kc}
+  {rank=same; gw; eur; cfg}
+  {rank=same; ben; trf}
+  {rank=same; axon; db; llm}
+
+  user -> front;
+  front -> kc [label=" login PKCE", style=dashed, color="#c98a12"];
+  front -> gw [label=" /api/** + Bearer JWT"];
+  gw -> ben [label=" /api/beneficiaries/**"];
+  gw -> trf [label=" /api/transfers/**"];
+  gw -> bot [label=" /api/chat/**"];
+  gw -> eur [style=dotted, label=" découverte", arrowhead=none];
+  ben -> eur [style=dotted, arrowhead=none]; trf -> eur [style=dotted, arrowhead=none]; bot -> eur [style=dotted, arrowhead=none];
+  cfg -> gw [style=dotted, color="#8a99b3", label=" config"];
+  bot -> ben [label=" MCP (SSE)\n outils lecture", color="#6a3fd1", fontcolor="#6a3fd1"];
+  bot -> trf [label=" MCP (SSE)", color="#6a3fd1", fontcolor="#6a3fd1"];
+  bot -> llm [color="#6a3fd1"];
+  ben -> axon [label=" commandes · événements\n requêtes (gRPC)", dir=both];
+  trf -> axon [dir=both];
+  ben -> db; trf -> db;
+  ben -> kc [style=dashed, color="#c98a12", label=" JWKS"]; 
+}
