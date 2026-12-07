@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 env:
-  REGISTRY: ghcr.io/${{ github.repository_owner }}
+  REGISTRY: ghcr.io/${{ github.repository_owner }}/bank-cqrs
 
 jobs:
   backend:
@@ -100,7 +100,7 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: |
             cd ~/bank-cqrs
-            export REGISTRY=ghcr.io/${{ github.repository_owner }}
+            export REGISTRY=${{ env.REGISTRY }}
             echo "OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}" > .env
             docker compose pull
             docker compose up -d --no-build
