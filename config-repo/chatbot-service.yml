@@ -1,0 +1,31 @@
+spring:
+  ai:
+    model:
+      # openai (defaut, cle dans .env) ou ollama (local)
+      chat: ${CHAT_PROVIDER:openai}
+    ollama:
+      base-url: ${OLLAMA_URL:http://localhost:11434}
+      chat:
+        options:
+          model: ${OLLAMA_MODEL:llama3.2}
+          temperature: 0.1
+    openai:
+      api-key: ${OPENAI_API_KEY:missing-key}
+      chat:
+        options:
+          model: ${OPENAI_MODEL:gpt-4o-mini}
+          temperature: 0.1
+    mcp:
+      client:
+        name: bank-assistant
+        version: 1.0.0
+        type: SYNC
+        request-timeout: 60s
+        toolcallback:
+          enabled: true
+        sse:
+          connections:
+            beneficiary-service:
+              url: ${BENEFICIARY_MCP_URL:http://localhost:8081}
+            transfer-service:
+              url: ${TRANSFER_MCP_URL:http://localhost:8082}

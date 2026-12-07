@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    # PostgreSQL (conteneur bank-postgres, port 5433 en local / postgres:5432 dans docker compose).
+    # Pour revenir a H2 en memoire : DB_URL=jdbc:h2:mem:beneficiary_db DB_USER=sa DB_PASSWORD=
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/beneficiary_db}
+    username: ${DB_USER:bank}
+    password: ${DB_PASSWORD:bank}
+  ai:
+    mcp:
+      server:
+        name: beneficiary-mcp-server
+        version: 1.0.0
+        type: SYNC
