@@ -1,0 +1,19 @@
+package toubani.badr.common.transfer;
+
+import org.axonframework.modelling.command.TargetAggregateIdentifier;
+
+import java.math.BigDecimal;
+
+/** Commandes du micro-service Transfer-Service (partie Command). */
+public final class TransferCommands {
+    private TransferCommands() {}
+
+    public record CreateTransferCommand(@TargetAggregateIdentifier String id, String beneficiaryId, String ribSource,
+                                        BigDecimal montant, String description, TransferType type) {}
+
+    public record ExecuteTransferCommand(@TargetAggregateIdentifier String id) {}
+
+    public record RejectTransferCommand(@TargetAggregateIdentifier String id, String reason) {}
+
+    public record CancelTransferCommand(@TargetAggregateIdentifier String id) {}
+}
